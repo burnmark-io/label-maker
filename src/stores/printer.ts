@@ -403,7 +403,7 @@ export const usePrinterStore = defineStore('printer', () => {
     for (const slot of slots.values()) {
       const persistedId = persistedMediaIds[slotKey(fingerprint, slot.role)];
       if (persistedId) {
-        const compatible = getMediaForEngine(family, slot.engine);
+        const compatible = getMediaForEngine(family, slot.engine, device?.key);
         const media = compatible.find(m => String(m.id) === persistedId);
         if (media) slot.selectedMedia = media;
       }

@@ -158,8 +158,21 @@ export function getMediaForFamily(family: PrinterFamily): MediaDescriptor[] {
 export function getMediaForEngine(
   family: PrinterFamily,
   engine: { mediaCompatibility?: readonly string[] },
+  deviceKey?: string,
 ): MediaDescriptor[] {
   const all = getMediaForFamily(family);
+  if (family === 'labelwriter' && deviceKey === 'LW_400_TURBO') {
+    // Measured canvas on Medium stock. Keep the driver's full 378-dot
+    // feed length even though the bitmap only contains 354 rows.
+    all.push({
+      ...LABELWRITER_MEDIA.MULTI_PURPOSE_MEDIUM,
+      id: 'lw400-turbo-medium-56x30',
+      name: '56×30 mm (57×32 mm Medium)',
+      widthMm: 56,
+      heightMm: 30,
+      defaultOrientation: 'vertical',
+    });
+  }
   if (!engine.mediaCompatibility || engine.mediaCompatibility.length === 0) return all;
   const compat = new Set(engine.mediaCompatibility);
   return all.filter(m => {

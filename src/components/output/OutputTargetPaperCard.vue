@@ -195,7 +195,7 @@ const printerMedia = computed<MediaDescriptor[]>(() => {
   const conn = connection.value;
   const s = slot.value;
   if (!conn || !s) return [];
-  return getMediaForEngine(conn.family, s.engine);
+  return getMediaForEngine(conn.family, s.engine, conn.device?.key);
 });
 
 const moreOpen = ref(false);

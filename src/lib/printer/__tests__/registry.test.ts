@@ -5,11 +5,30 @@ import {
   SUPPORTED_LABELWRITER,
   findSupported,
   getAllUsbFilters,
+  getMediaForEngine,
   getMediaForFamily,
   identifyByVidPid,
 } from '../registry';
 
 describe('printer registry', () => {
+  it('offers the calibrated canvas only on the 400 Turbo and retains Medium feed', () => {
+    const device = identifyByVidPid(0x0922, 0x001a)!.device;
+    const engine = device.engines[0]!;
+    const media = getMediaForEngine('labelwriter', engine, device.key);
+    const id = 'lw400-turbo-medium-56x30';
+    expect(media.find(m => m.id === id)).toMatchObject({
+      widthMm: 56,
+      heightMm: 30,
+      defaultOrientation: 'vertical',
+      lengthDots: 378,
+    });
+    expect(media.find(m => m.id === 'multi-purpose-medium')).toMatchObject({
+      widthMm: 57,
+      heightMm: 32,
+    });
+    expect(getMediaForEngine('labelwriter', engine, 'LW_450').some(m => m.id === id)).toBe(false);
+  });
+
   it('identifies a Brother QL by VID/PID (QL-820NWBc)', () => {
     const entry = identifyByVidPid(0x04f9, 0x209d);
     expect(entry?.family).toBe('brother-ql');
