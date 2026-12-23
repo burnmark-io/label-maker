@@ -323,6 +323,7 @@ async function bootstrapAfterUnlock(): Promise<void> {
       designer.clearHistory();
       window.history.replaceState(null, '', window.location.pathname + window.location.search);
       show(t('share.imported'), 'success');
+      media.syncPrinterMedia();
       maybeStartTour();
       return;
     }
@@ -335,6 +336,7 @@ async function bootstrapAfterUnlock(): Promise<void> {
     if (doc) {
       designer.loadDocument(doc);
       designer.clearHistory();
+      media.syncPrinterMedia();
       maybeStartTour();
       return;
     }
@@ -343,6 +345,7 @@ async function bootstrapAfterUnlock(): Promise<void> {
   // 3. First-visit sample label.
   if (designer.document.objects.length === 0) {
     loadFirstVisitDocument(designer);
+    media.syncPrinterMedia();
   }
 
   maybeStartTour();

@@ -354,49 +354,31 @@ export const useMediaStore = defineStore('media', () => {
     });
   }
 
-  // ---- Auto-resize-on-printer-connect / paper-roll-change ----
-  //
-  // Watch `printer.detectedMedia`. When it transitions to a non-null
-  // value, route through the canUndo-based gate from
-  // `amendment-printer-status-polling.md §4.5.1`:
-  //   - canvas untouched (`!canUndo` OR `objects.length === 0`) →
-  //     silent `pickDetected`. Demo content has `canUndo === false`
-  //     after the first-visit `clearHistory` call, so it counts as
-  //     untouched.
-  //   - canvas touched → surface the adopt-confirmation banner instead
-  //     of swapping the user's work; they click [Use this size] when
-  //     they actually want the change.
-  //
-  // This rule supersedes the older `source === 'detected'` gate from
-  // `amendment-canvas-sizing.md §2.2`. A user with stale
-  // `source: 'manual'` from a previous session, who hasn't started
-  // designing yet, now correctly auto-adopts the new printer's media.
-  watch(
-    () => printer.detectedMedia,
-    detected => {
-      if (!detected) return;
-      // Avoid no-op churn when detection just confirms the current size.
-      // Both axes need a tolerance: mm → dots → mm rounds (30 mm at
-      // 300 dpi reads back as 29.97 mm).
-      const detectedHeight = detected.heightMm ?? null;
-      const sameHeight =
-        detectedHeight === null || heightMm.value === null
-          ? detectedHeight === heightMm.value
-          : Math.abs(detectedHeight - heightMm.value) < 0.5;
-      if (Math.abs(detected.widthMm - widthMm.value) < 0.5 && sameHeight) {
-        return;
-      }
-      const touched = designer.canUndo && designer.document.objects.length > 0;
-      if (touched) {
-        // The connected printer's model is the friendliest user-facing
-        // label we have for the banner.
-        const printerName = printer.model ?? '';
-        resizeBanner.showAdopt({ media: detected, printerName });
-        return;
-      }
-      pickDetected(detected);
-    },
-  );
+  // USB reconnect and document startup race each other. Use the same
+  // selection as the printer menu, including a persisted manual override.
+  const initialDocumentId = designer.document.id;
+  function syncPrinterMedia(): void {
+    const target = printer.effectiveMedia;
+    resizeBanner.hide();
+    if (!target) return;
+
+    const matches =
+      dotsFromMm(target.widthMm, dpi.value) === widthDots.value &&
+      (target.heightMm == null ? 0 : dotsFromMm(target.heightMm, dpi.value)) === heightDots.value;
+    if (matches) return;
+
+    // Library and shared documents also have empty undo histories.
+    const loaded = designer.document.id !== initialDocumentId;
+    if (loaded || (designer.canUndo && designer.document.objects.length > 0)) {
+      resizeBanner.showAdopt({ media: target, printerName: printer.model ?? '' });
+      return;
+    }
+    const pristine = !designer.canUndo && !designer.canRedo;
+    pickDetected(target);
+    if (pristine) designer.clearHistory();
+  }
+
+  watch(() => printer.effectiveMedia, syncPrinterMedia);
 
   return {
     // State (computed from doc)
@@ -419,5 +401,6 @@ export const useMediaStore = defineStore('media', () => {
     setContinuousLength,
     setOrientation,
     applyLastUsedOrDefault,
+    syncPrinterMedia,
   };
 });

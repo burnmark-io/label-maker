@@ -9,7 +9,7 @@ import PrintSection from '../PrintSection.vue';
 import { usePrintConfigStore } from '@/stores/print-config';
 
 const isConnected = ref(true);
-const effectiveMedia = ref<unknown>({ name: 'Test Media' });
+const effectiveMedia = ref<unknown>({ name: 'Test Media', widthMm: 58.93, heightMm: 40 });
 const isPrinting = ref(false);
 const model = ref<string | null>('Test Printer');
 const printMock = vi.fn(async () => undefined);
@@ -67,7 +67,7 @@ function mountSection() {
 beforeEach(() => {
   setActivePinia(createPinia());
   isConnected.value = true;
-  effectiveMedia.value = { name: 'Test Media' };
+  effectiveMedia.value = { name: 'Test Media', widthMm: 58.93, heightMm: 40 };
   isPrinting.value = false;
   printMock.mockClear();
 });
