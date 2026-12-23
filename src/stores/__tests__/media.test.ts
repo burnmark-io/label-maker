@@ -1,3 +1,4 @@
+import { loadFirstVisitDocument } from '@/services/sample-label';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { setActivePinia, createPinia } from 'pinia';
 import type { MediaDescriptor } from '@thermal-label/contracts';
@@ -166,6 +167,48 @@ describe('media store — auto-resize-on-printer-connect', () => {
     window.localStorage.clear();
   });
 
+  it.each(['before', 'after'])('restores the manual canvas %s sample startup', async order => {
+    const media = useMediaStore();
+    const printer = usePrinterStore();
+    const designer = useDesignerStore();
+    const restore = async () => {
+      printer.setSelectedMedia(
+        makeMedia({
+          id: 'manual-stock',
+          widthMm: 56,
+          heightMm: 30,
+          defaultOrientation: 'vertical',
+        }),
+      );
+      await Promise.resolve();
+    };
+    if (order === 'before') await restore();
+    loadFirstVisitDocument(designer);
+    media.syncPrinterMedia();
+    if (order === 'after') await restore();
+    printer.setDetectedMedia(makeMedia({ widthMm: 57, heightMm: 32 }));
+    await Promise.resolve();
+    expect(designer.document.canvas).toMatchObject({
+      widthDots: 661,
+      heightDots: 354,
+      orientation: 'vertical',
+    });
+    expect(useResizeBannerStore().mode).toBe('idle');
+    expect(designer.canUndo).toBe(false);
+  });
+
+  it('asks before resizing a reopened document even without undo history', async () => {
+    const media = useMediaStore();
+    const designer = useDesignerStore();
+    designer.loadDocument({ ...designer.document, id: 'saved' });
+    designer.clearHistory();
+    const width = media.widthDots;
+    usePrinterStore().setSelectedMedia(makeMedia({ widthMm: 56, heightMm: 30 }));
+    await Promise.resolve();
+    expect(media.widthDots).toBe(width);
+    expect(useResizeBannerStore().mode).toBe('adopt');
+  });
+
   it('auto-applies detected media on a fresh canvas', async () => {
     const media = useMediaStore();
     const printer = usePrinterStore();
@@ -258,6 +301,48 @@ describe('media store — auto-resize-on-printer-connect', () => {
     expect(media.heightMm).toBe(heightBefore);
     expect(banner.mode).toBe('adopt');
     expect(banner.payload?.media.widthMm).toBe(89);
+  });
+
+  it('touched canvas already at the detected die-cut size shows no banner', async () => {
+    const media = useMediaStore();
+    const designer = useDesignerStore();
+    const printer = usePrinterStore();
+    const banner = useResizeBannerStore();
+
+    // 30 mm → 354 dots at 300 dpi → reads back as 29.97 mm.
+    media.pickCustom(15, 30);
+    expect(media.heightMm).not.toBe(30);
+    designer.addObject({
+      type: 'text',
+      content: 'hi',
+      x: 0,
+      y: 0,
+      width: 50,
+      height: 20,
+      rotation: 0,
+      opacity: 1,
+      locked: false,
+      visible: true,
+      color: '#000',
+      fontFamily: 'Inter',
+      fontSize: 12,
+      fontWeight: 'normal',
+      fontStyle: 'normal',
+      textAlign: 'left',
+      verticalAlign: 'top',
+      letterSpacing: 0,
+      lineHeight: 1.2,
+      invert: false,
+      wrap: true,
+      autoHeight: false,
+    } as never);
+    expect(designer.canUndo).toBe(true);
+
+    printer.setDetectedMedia(makeMedia({ widthMm: 15, heightMm: 30, type: 'die-cut' }));
+    await Promise.resolve();
+    await Promise.resolve();
+
+    expect(banner.mode).toBe('idle');
   });
 
   it('empty canvas with canUndo=true (user nuked everything) still adopts silently', async () => {
